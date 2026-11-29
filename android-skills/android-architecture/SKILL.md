@@ -118,9 +118,10 @@ graph TD
 
 ## ✍️ 2. Clean Code, KTX Extensions, Lint Hygiene & Anti-Slop Discipline
 
-1. **Android KTX Extensions Over Java/Static Calls (`androidx.core.net.*`, `androidx.core.content.*`, etc.)**:
+1. **Android KTX Extensions Over Java/Static Calls (`androidx.core.*` — STRICT)**:
    - **NEVER** use `Uri.parse(urlString)` — **ALWAYS** import `androidx.core.net.toUri` and call `urlString.toUri()`.
    - **NEVER** use `Color.parseColor(hex)` — **ALWAYS** import `androidx.core.graphics.toColorInt` and call `hex.toColorInt()`.
+   - **NEVER** use `Bitmap.createScaledBitmap(bmp, w, h, true)` — **ALWAYS** import `androidx.core.graphics.scale` and call `bmp.scale(w, h)`.
    - **NEVER** use manual `sharedPreferences.edit().putString(...).apply()` — **ALWAYS** use `sharedPreferences.edit { putString(...) }` (or migrate to DataStore).
    - **NEVER** use `View.VISIBLE` / `View.GONE` assignments in legacy views — **ALWAYS** use `view.isVisible = true` from `androidx.core.view.isVisible`.
 2. **Clean Top-Level Imports (Zero Inline Fully-Qualified Package Calls)**:
@@ -138,7 +139,16 @@ graph TD
    - **NEVER** hide lint/compiler errors with `@Suppress`, `@SuppressLint`, `@SuppressWarnings`, or Gradle `lint { disable += ...; abortOnError = false; ignoreWarnings = true }` unless there is genuinely no other way to fix it or the user explicitly asks to suppress it.
 6. **Mandatory KDocs**: All public classes, interfaces, and functions must feature clear KDocs documenting their intention, parameters, and return types.
 7. **No Robotic Comments & No Dead Code**: Remove filler comments (`// Assigning variable`, `// Return result`) and commented-out code blocks.
-8. **Time Safety with `kotlin.time.Duration`**: Never pass raw Long milliseconds to delays or timeouts. Use `5.seconds`, `300.milliseconds`, `10.minutes`.
+8. **Strict `kotlin.time.Duration` & `kotlinx.*` Time Safety (ZERO Raw `Long` Milliseconds)**:
+   - **NEVER** pass raw `Long` milliseconds to `delay(...)`, `withTimeout(...)`, `debounce(...)`, or `SharingStarted.WhileSubscribed(...)` (e.g., ❌ `delay(500L)`, ❌ `delay(POLL_MS)`, ❌ `WhileSubscribed(5_000L)`).
+   - **ALWAYS** import `kotlin.time.Duration.Companion.milliseconds` / `seconds` / `minutes` and pass typed `Duration`:
+     - ✅ `delay(500.milliseconds)` / `delay(POLL_INTERVAL)` where `val POLL_INTERVAL = 500.milliseconds`
+     - ✅ `withTimeout(5.seconds) { ... }`
+     - ✅ `SharingStarted.WhileSubscribed(stopTimeout = 5.seconds)` (`import kotlinx.coroutines.flow.WhileSubscribed`)
+   - Prefer modern **KotlinX** libraries (`kotlinx.coroutines`, `kotlinx.collections.immutable`, `kotlinx.serialization`, `kotlinx.datetime`) over legacy Java equivalents (`java.util.Timer`, mutable `List`/`Map` in Compose state, `Gson`, `java.util.Date`).
+9. **Reusable Library Module Hygiene (Zero Host App Leakage)**:
+   - A reusable Android library module MUST contain **only** reusable SDK layers (`domain/`, `data/`, reusable `presentation/` modifiers/engines/shaders) — **NEVER** put showcase app screens, host `NavHost`/Navigation routes, host app `ViewModel`s, host `Theme`, or host app UI strings inside the library module; keep all of those in `:app`.
+   - **NEVER** instantiate or look up data repositories (`SonicDataFactory`, `*Repository`) inside `@Composable` functions; always inject or wire them in `ViewModel` / DI / `Activity` and pass immutable state down.
 
 ---
 
@@ -149,8 +159,9 @@ graph TD
 | **Enum iteration** | `MyEnum.values()` | `MyEnum.entries` (Kotlin 1.9+/2.x) |
 | **State / Singletons** | `object Loading : UiState()` | `data object Loading : UiState` + `sealed interface` |
 | **Preferences** | `SharedPreferences` | `DataStore<Preferences>` / Proto DataStore |
-| **URI & Color parsing** | `Uri.parse(url)` / `Color.parseColor(hex)` | `url.toUri()` (`androidx.core.net.toUri`) / `hex.toColorInt()` |
-| **Coroutines in ViewModel** | `GlobalScope.launch { ... }` | `viewModelScope.launch { ... }` or `stateIn(..., SharingStarted.WhileSubscribed(5_000), ...)` |
+| **URI, Color & Bitmap KTX** | `Uri.parse(url)` / `Color.parseColor(hex)` / `Bitmap.createScaledBitmap(...)` | `url.toUri()` (`androidx.core.net.toUri`) / `hex.toColorInt()` / `bmp.scale(w, h)` |
+| **Coroutines `delay` & Timeouts** | `delay(500L)` / `WhileSubscribed(5_000L)` | `delay(500.milliseconds)` / `SharingStarted.WhileSubscribed(stopTimeout = 5.seconds)` |
+| **Coroutines in ViewModel** | `GlobalScope.launch { ... }` | `viewModelScope.launch { ... }` or `stateIn(..., SharingStarted.WhileSubscribed(5.seconds), ...)` |
 | **Notification Listener I/O** | Querying `activeNotifications` or decoding Bitmaps directly on main thread in `onListenerConnected` / `onNotificationPosted` | Sequential `CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))` cancelled in `onDestroy()` to comply with `@WorkerThread` |
 
 ---

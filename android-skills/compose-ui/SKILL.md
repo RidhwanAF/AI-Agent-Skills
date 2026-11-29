@@ -221,7 +221,9 @@ Every Composable file generated or modified must pass Android Lint and Kotlin co
 
 | Anti-Pattern (Forbidden) | Clean Idiomatic Standard (Mandatory) |
 | :--- | :--- |
-| `Uri.parse(url)` | `import androidx.core.net.toUri` + `url.toUri()` |
+| `Uri.parse(url)` / `Color.parseColor(hex)` / `Bitmap.createScaledBitmap(...)` | `url.toUri()` / `hex.toColorInt()` / `bmp.scale(w, h)` (`androidx.core.*` KTX) |
+| `delay(500L)` / `SharingStarted.WhileSubscribed(5_000L)` | `delay(500.milliseconds)` / `SharingStarted.WhileSubscribed(5.seconds)` (`kotlin.time.Duration` + `kotlinx.coroutines.flow.WhileSubscribed`) |
+| Creating repositories (`*Repository` / `*Factory`) inside `@Composable` | Inject/construct repositories in `ViewModel` / DI / `Activity` and pass immutable state via `collectAsStateWithLifecycle()` |
 | `kotlin.math.abs(offset)` (inline FQN) | `import kotlin.math.abs` at top of file + `abs(offset)` |
 | `for (item in items) { ... }` | `items.forEach { item -> ... }` / `items.map { ... }` |
 | Unused parameter in Composable or lambda | Remove unused Composable param; replace unused lambda param with `_` |
