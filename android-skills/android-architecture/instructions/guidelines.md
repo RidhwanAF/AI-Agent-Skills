@@ -30,15 +30,24 @@
    - Strictly use `import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel`.
    - Never use the deprecated `import androidx.hilt.navigation.compose.hiltViewModel`.
 
-## 4. KTX, Idiomatic Kotlin & Lint Hygiene Standard
-1. **Android KTX Extensions (`UseKtx`)**:
+## 4. KTX, `kotlin.time.Duration`, KotlinX & Lint Hygiene Standard
+1. **Android KTX Extensions (`UseKtx` — STRICT)**:
    - Always use `string.toUri()` (`import androidx.core.net.toUri`) instead of `Uri.parse(string)`.
    - Always use `hex.toColorInt()` (`import androidx.core.graphics.toColorInt`) instead of `Color.parseColor(hex)`.
-2. **No Inline Fully-Qualified Calls**:
+   - Always use `bitmap.scale(w, h)` (`import androidx.core.graphics.scale`) instead of `Bitmap.createScaledBitmap(bitmap, w, h, true)`.
+2. **Strict `kotlin.time.Duration` & `kotlinx.*` Standard**:
+   - **NEVER** pass raw `Long` milliseconds to `delay(...)`, `withTimeout(...)`, or `SharingStarted.WhileSubscribed(...)`.
+   - **ALWAYS** use typed `Duration` (`500.milliseconds`, `5.seconds`) via `kotlin.time.Duration.Companion.*` and `kotlinx.coroutines.flow.WhileSubscribed(5.seconds)`.
+   - Store coroutine interval constants as `Duration` (e.g., `private val POLL_INTERVAL = 500.milliseconds`), not raw `Long`.
+   - Use `kotlinx.collections.immutable` (`ImmutableList`, `ImmutableMap`) in Compose state models and `kotlinx.coroutines` structured concurrency.
+3. **Reusable Library vs Host App Separation**:
+   - Keep showcase screens, Navigation graphs (`NavHost` / Navigation 3), host `ViewModel`s, host `Theme`, and app strings inside `:app` — never inside a reusable library module.
+   - Never declare or instantiate repositories inside `@Composable` functions; wire repositories in `ViewModel` / DI / `Activity`.
+4. **No Inline Fully-Qualified Calls**:
    - Never write `kotlin.math.abs(x)`, `kotlin.math.max(a, b)`, or `java.util.UUID.randomUUID()` inline in code. Always import the symbol at the top of the file (`import kotlin.math.abs`) and call `abs(x)`.
-3. **Functional Iteration Over Imperative Loops**:
+5. **Functional Iteration Over Imperative Loops**:
    - Use `.forEach { ... }`, `.forEachIndexed { index, item -> ... }`, `.map { ... }`, `.filter { ... }` instead of imperative `for (item in list)` loops.
-4. **Zero Compiler & Lint Warnings**:
+6. **Zero Compiler & Lint Warnings**:
    - Remove all unused imports, unused parameters (use `_` in lambdas), and unnecessary `@OptIn(Experimental...)` annotations.
    - Always run `./gradlew lintDebug` (or target module lint) and fix all warnings before finishing.
 
